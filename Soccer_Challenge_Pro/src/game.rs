@@ -1,6 +1,15 @@
 use macroquad::prelude::*;
 use crate::types::*;
 
+// تابع کمکی بررسی برخورد دایره با مستطیل (قبل از ریفکتور با Trait در کامیت ۵)
+fn check_rect_ball_collision(rx: f32, ry: f32, rw: f32, rh: f32, ball: &Ball) -> bool {
+    let test_x = ball.x.clamp(rx, rx + rw);
+    let test_y = ball.y.clamp(ry, ry + rh);
+    let dist_x = ball.x - test_x;
+    let dist_y = ball.y - test_y;
+    (dist_x * dist_x + dist_y * dist_y) <= (ball.radius * ball.radius)
+}
+
 pub struct GameEngine {
     pub state: GameState,
     pub round_state: RoundState,
@@ -12,6 +21,7 @@ pub struct GameEngine {
     pub level: i32,
     pub lives: i32,
     pub message: String,
+    pub reset_timer: f32,
 }
 
 impl GameEngine {
@@ -25,6 +35,7 @@ impl GameEngine {
             keeper_direction: 1.0,
             score: 0, level: 1, lives: 3,
             message: "Aim: Mouse | Power: Hold Click!".to_string(),
+            reset_timer: 0.0,
         }
     }
 
@@ -66,14 +77,15 @@ impl GameEngine {
     fn update_playing(&mut self, dt: f32) {
         let goal_x = screen_width() / 4.0;
         let goal_width = screen_width() / 2.0;
+        let goal_y = 80.0;
 
-        // محاسبه سطح سختی و سرعت‌ها
+        // محاسبه لول و ضریب سرعت
         self.level = 1 + (self.score / 3);
         let diff_mult = 1.0 + (self.level as f32 - 1.0) * 0.25;
         let current_keeper_speed = self.keeper.speed * diff_mult;
         let current_obstacle_speed = self.obstacle.speed * diff_mult;
 
-        // منطق هوش مصنوعی دروازه‌بان (تعقیب توپ و شیرجه)
+        // منطق حرکت دروازه‌بان
         if self.round_state == RoundState::Shot && self.ball.y > self.keeper.base_y && self.level >= 2 {
             let min_keeper_x = goal_x + 10.0;
             let max_keeper_x = goal_x + goal_width - 10.0 - self.keeper.width;
@@ -99,7 +111,7 @@ impl GameEngine {
         if self.keeper.x < min_limit { self.keeper.x = min_limit; self.keeper_direction = 1.0; }
         else if self.keeper.x > max_limit { self.keeper.x = max_limit; self.keeper_direction = -1.0; }
 
-        // حرکت دینامیک مانع بر اساس Level
+        // منطق حرکت مانع
         if self.level == 2 {
             self.obstacle.x = goal_x + (goal_width / 2.0) - (self.obstacle.width / 2.0);
         } else if self.level >= 3 {
@@ -126,12 +138,91 @@ impl GameEngine {
                     self.round_state = RoundState::Shot;
                     self.ball.speed_x = self.ball.angle_offset;
                     self.ball.speed_y = -self.ball.power;
+                    self.message = "Good Shot!".to_string();
                 }
             }
             RoundState::Shot => {
                 self.ball.x += self.ball.speed_x * dt;
                 self.ball.y += self.ball.speed_y * dt;
+
+                // سیستم برخوردها (Collision Detection)
+                if self.level >= 2 && check_rect_ball_collision(self.obstacle.x, self.obstacle.y, self.obstacle.width, self.obstacle.height, &self.ball) {
+                    self.trigger_bounce("HIT OBSTACLE!", false);
+                } else if check_rect_ball_collision(self.keeper.x, self.keeper.y, self.keeper.width, self.keeper.height, &self.ball) {
+                    self.trigger_bounce("SAVED!", false);
+                } else if self.check_post_collisions() {
+                    // برخورد با تیرک انجام شد
+                } else if self.ball.y <= goal_y + 10.0 {
+                    if self.ball.x > goal_x + 15.0 && self.ball.x < goal_x + goal_width - 15.0 {
+                        self.trigger_bounce("GOAL!", true);
+                    } else {
+                        self.trigger_bounce("OUT!", false);
+                    }
+                }
+            }
+            RoundState::Bouncing | RoundState::GoalScored => {
+                self.ball.speed_y += 500.0 * dt;
+                self.ball.x += self.ball.speed_x * dt;
+                self.ball.y += self.ball.speed_y * dt;
+
+                self.reset_timer -= dt;
+                if self.reset_timer <= 0.0 { self.reset_round(); }
             }
         }
+    }
+
+    fn check_post_collisions(&mut self) -> bool {
+        let goal_x = screen_width() / 4.0;
+        let goal_width = screen_width() / 2.0;
+        let goal_y = 80.0;
+        let post_radius = 8.0;
+        let left_post_x = goal_x + 10.0;
+        let right_post_x = goal_x + goal_width - 10.0;
+
+        let posts = [(left_post_x, goal_y), (right_post_x, goal_y)];
+
+        for &post in &posts {
+            let dx = self.ball.x - post.0;
+            let dy = self.ball.y - post.1;
+            let dist = (dx * dx + dy * dy).sqrt().max(0.1);
+            let min_dist = self.ball.radius + post_radius;
+
+            if dist < min_dist {
+                let overlap = min_dist - dist;
+                self.ball.x += (dx / dist) * overlap;
+                self.ball.y += (dy / dist) * overlap;
+
+                let nx = dx / dist;
+                let ny = dy / dist;
+                let dot = self.ball.speed_x * nx + self.ball.speed_y * ny;
+
+                self.ball.speed_x = (self.ball.speed_x - 2.0 * dot * nx) * 0.7;
+                self.ball.speed_y = (self.ball.speed_y - 2.0 * dot * ny) * 0.7;
+
+                self.message = "CLANG! Unlucky Post Hit!".to_string();
+                self.round_state = RoundState::Bouncing;
+                self.lives -= 1;
+                self.reset_timer = 1.5;
+                return true;
+            }
+        }
+        false
+    }
+
+    fn trigger_bounce(&mut self, msg: &str, is_goal: bool) {
+        self.message = msg.to_string();
+
+        if is_goal {
+            self.round_state = RoundState::GoalScored;
+            self.score += 1;
+            self.ball.speed_y = 100.0;
+            self.ball.speed_x = 0.0;
+        } else {
+            self.round_state = RoundState::Bouncing;
+            self.lives -= 1;
+            self.ball.speed_y = -self.ball.speed_y * 0.4;
+            self.ball.speed_x = (rand::gen_range(-1.0, 1.0)) * 200.0;
+        }
+        self.reset_timer = 1.5;
     }
 }

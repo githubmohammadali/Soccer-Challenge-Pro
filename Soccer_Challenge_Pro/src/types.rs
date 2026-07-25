@@ -11,6 +11,8 @@ pub enum GameState {
 pub enum RoundState {
     Aiming,
     Shot,
+    Bouncing,
+    GoalScored,
 }
 
 pub struct Ball {

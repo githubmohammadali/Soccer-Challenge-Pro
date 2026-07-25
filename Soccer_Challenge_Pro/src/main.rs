@@ -29,6 +29,7 @@ async fn main() {
                 let goal_width = screen_width() / 2.0;
                 let goal_y = 80.0;
 
+                // رسم دروازه
                 draw_rectangle(goal_x, goal_y, goal_width, 10.0, WHITE);
                 draw_rectangle(goal_x, goal_y, 10.0, 110.0, WHITE);
                 draw_rectangle(goal_x + goal_width - 10.0, goal_y, 10.0, 110.0, WHITE);
@@ -36,7 +37,7 @@ async fn main() {
                 // رسم دروازه‌بان
                 draw_rectangle(engine.keeper.x, engine.keeper.y, engine.keeper.width, engine.keeper.height, BLUE);
 
-                // رسم مانع (در صورت لول ۲ به بالا)
+                // رسم مانع
                 if engine.level >= 2 {
                     draw_rectangle(engine.obstacle.x, engine.obstacle.y, engine.obstacle.width, engine.obstacle.height, RED);
                 }
@@ -44,6 +45,7 @@ async fn main() {
                 // رسم توپ
                 draw_circle(engine.ball.x, engine.ball.y, engine.ball.radius, WHITE);
 
+                // راهنمای شوت و نوار قدرت
                 if engine.round_state == RoundState::Aiming {
                     let preview_power = if engine.ball.power > 10.0 { engine.ball.power } else { engine.ball.max_power * 0.5 };
                     for i in 1..8 {
@@ -58,6 +60,7 @@ async fn main() {
                     draw_rectangle(engine.ball.x - 30.0, engine.ball.y - 35.0, power_width, 6.0, ORANGE);
                 }
 
+                // نمایش وضعیت بازی (HUD)
                 draw_text(&format!("Score: {}", engine.score), 20.0, 40.0, 28.0, WHITE);
                 draw_text(&format!("Level: {}", engine.level), 20.0, 75.0, 28.0, YELLOW);
                 draw_text(&format!("Lives: {}", engine.lives), 20.0, 110.0, 28.0, RED);
