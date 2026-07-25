@@ -2,14 +2,6 @@ use macroquad::prelude::*;
 use crate::types::*;
 use crate::effects::EffectManager;
 
-fn check_rect_ball_collision(rx: f32, ry: f32, rw: f32, rh: f32, ball: &Ball) -> bool {
-    let test_x = ball.x.clamp(rx, rx + rw);
-    let test_y = ball.y.clamp(ry, ry + rh);
-    let dist_x = ball.x - test_x;
-    let dist_y = ball.y - test_y;
-    (dist_x * dist_x + dist_y * dist_y) <= (ball.radius * ball.radius)
-}
-
 pub struct GameEngine {
     pub state: GameState,
     pub round_state: RoundState,
@@ -146,9 +138,9 @@ impl GameEngine {
                 self.ball.x += self.ball.speed_x * dt;
                 self.ball.y += self.ball.speed_y * dt;
 
-                if self.level >= 2 && check_rect_ball_collision(self.obstacle.x, self.obstacle.y, self.obstacle.width, self.obstacle.height, &self.ball) {
+                if self.level >= 2 && self.obstacle.collides_with(&self.ball) {
                     self.trigger_bounce("HIT OBSTACLE!", false);
-                } else if check_rect_ball_collision(self.keeper.x, self.keeper.y, self.keeper.width, self.keeper.height, &self.ball) {
+                } else if self.keeper.collides_with(&self.ball) {
                     self.trigger_bounce("SAVED!", false);
                 } else if self.check_post_collisions() {
                 } else if self.ball.y <= goal_y + 10.0 {
