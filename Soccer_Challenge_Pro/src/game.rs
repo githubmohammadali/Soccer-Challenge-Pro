@@ -12,6 +12,7 @@ pub struct GameEngine {
     pub effects: EffectManager,
     pub score: i32,
     pub high_score: i32,
+    pub combo: i32,
     pub level: i32,
     pub lives: i32,
     pub message: String,
@@ -30,6 +31,7 @@ impl GameEngine {
             effects: EffectManager::new(),
             score: 0,
             high_score: 0,
+            combo: 0,
             level: 1,
             lives: 3,
             message: "Aim: Mouse | Power: Hold Click!".to_string(),
@@ -62,7 +64,7 @@ impl GameEngine {
         match self.state {
             GameState::MainMenu => {
                 if is_key_pressed(KeyCode::Enter) {
-                    self.score = 0; self.level = 1; self.lives = 3;
+                    self.score = 0; self.combo = 0; self.level = 1; self.lives = 3;
                     self.state = GameState::Playing;
                     self.reset_round();
                 }
@@ -199,6 +201,7 @@ impl GameEngine {
 
                 self.message = "CLANG! Unlucky Post Hit!".to_string();
                 self.round_state = RoundState::Bouncing;
+                self.combo = 0;
                 self.lives -= 1;
                 self.reset_timer = 1.5;
                 return true;
@@ -208,11 +211,18 @@ impl GameEngine {
     }
 
     fn trigger_bounce(&mut self, msg: &str, is_goal: bool) {
-        self.message = msg.to_string();
-
         if is_goal {
             self.round_state = RoundState::GoalScored;
-            self.score += 1;
+            self.combo += 1;
+            let earned_points = 1 * self.combo;
+            self.score += earned_points;
+
+            if self.combo > 1 {
+                self.message = format!("GOAL! {}x COMBO (+{})!", self.combo, earned_points);
+            } else {
+                self.message = msg.to_string();
+            }
+
             if self.score > self.high_score {
                 self.high_score = self.score;
             }
@@ -222,7 +232,9 @@ impl GameEngine {
             self.ball.speed_x = 0.0;
         } else {
             self.round_state = RoundState::Bouncing;
+            self.combo = 0;
             self.lives -= 1;
+            self.message = msg.to_string();
             self.effects.shake(8.0, 0.3);
             self.effects.spawn_explosion(self.ball.x, self.ball.y, 20, RED);
             self.ball.speed_y = -self.ball.speed_y * 0.4;

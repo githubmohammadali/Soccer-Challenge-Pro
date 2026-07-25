@@ -69,8 +69,16 @@ async fn main() {
 
                 draw_text(&format!("Score: {}", engine.score), 20.0, 40.0, 28.0, WHITE);
                 draw_text(&format!("Best: {}", engine.high_score), 20.0, 75.0, 22.0, GOLD);
-                draw_text(&format!("Level: {}", engine.level), 20.0, 110.0, 28.0, YELLOW);
-                draw_text(&format!("Lives: {}", engine.lives), 20.0, 145.0, 28.0, RED);
+
+                if engine.combo > 1 {
+                    draw_text(&format!("Combo: {}x", engine.combo), 20.0, 105.0, 24.0, ORANGE);
+                    draw_text(&format!("Level: {}", engine.level), 20.0, 135.0, 28.0, YELLOW);
+                    draw_text(&format!("Lives: {}", engine.lives), 20.0, 170.0, 28.0, RED);
+                } else {
+                    draw_text(&format!("Level: {}", engine.level), 20.0, 110.0, 28.0, YELLOW);
+                    draw_text(&format!("Lives: {}", engine.lives), 20.0, 145.0, 28.0, RED);
+                }
+
                 draw_text(&engine.message, 20.0, screen_height() - 20.0, 22.0, LIGHTGRAY);
             }
         }
