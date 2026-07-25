@@ -11,6 +11,7 @@ pub struct GameEngine {
     pub keeper_direction: f32,
     pub effects: EffectManager,
     pub score: i32,
+    pub high_score: i32,
     pub level: i32,
     pub lives: i32,
     pub message: String,
@@ -27,7 +28,10 @@ impl GameEngine {
             obstacle: Obstacle { x: 0.0, y: 0.0, width: 80.0, height: 15.0, speed: 180.0, direction: 1.0 },
             keeper_direction: 1.0,
             effects: EffectManager::new(),
-            score: 0, level: 1, lives: 3,
+            score: 0,
+            high_score: 0,
+            level: 1,
+            lives: 3,
             message: "Aim: Mouse | Power: Hold Click!".to_string(),
             reset_timer: 0.0,
         }
@@ -209,6 +213,9 @@ impl GameEngine {
         if is_goal {
             self.round_state = RoundState::GoalScored;
             self.score += 1;
+            if self.score > self.high_score {
+                self.high_score = self.score;
+            }
             self.effects.spawn_explosion(self.ball.x, self.ball.y, 100, WHITE);
             self.effects.shake(3.0, 0.2);
             self.ball.speed_y = 100.0;

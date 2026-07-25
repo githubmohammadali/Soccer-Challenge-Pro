@@ -21,14 +21,18 @@ async fn main() {
 
         match engine.state {
             GameState::MainMenu => {
-                draw_text("SUPER PENALTY SHOOTOUT PRO", screen_width()/2.0 - 230.0, screen_height()/2.0 - 50.0, 35.0, YELLOW);
-                draw_text("Press ENTER to Start Match", screen_width()/2.0 - 150.0, screen_height()/2.0 + 30.0, 24.0, WHITE);
+                draw_text("SUPER PENALTY SHOOTOUT PRO", screen_width()/2.0 - 230.0, screen_height()/2.0 - 60.0, 35.0, YELLOW);
+                if engine.high_score > 0 {
+                    draw_text(&format!("BEST RECORD: {}", engine.high_score), screen_width()/2.0 - 90.0, screen_height()/2.0 - 10.0, 24.0, GOLD);
+                }
+                draw_text("Press ENTER to Start Match", screen_width()/2.0 - 150.0, screen_height()/2.0 + 40.0, 24.0, WHITE);
             }
             GameState::GameOver => {
                 clear_background(RED);
-                draw_text("MATCH OVER", screen_width()/2.0 - 110.0, screen_height()/2.0 - 50.0, 42.0, WHITE);
-                draw_text(&format!("Final Score: {}", engine.score), screen_width()/2.0 - 80.0, screen_height()/2.0 + 10.0, 25.0, YELLOW);
-                draw_text("Press ENTER to Try Again", screen_width()/2.0 - 140.0, screen_height()/2.0 + 60.0, 20.0, WHITE);
+                draw_text("MATCH OVER", screen_width()/2.0 - 110.0, screen_height()/2.0 - 60.0, 42.0, WHITE);
+                draw_text(&format!("Final Score: {}", engine.score), screen_width()/2.0 - 80.0, screen_height()/2.0, 25.0, YELLOW);
+                draw_text(&format!("High Score: {}", engine.high_score), screen_width()/2.0 - 75.0, screen_height()/2.0 + 35.0, 22.0, GOLD);
+                draw_text("Press ENTER to Try Again", screen_width()/2.0 - 140.0, screen_height()/2.0 + 80.0, 20.0, WHITE);
             }
             GameState::Playing => {
                 let goal_x = screen_width() / 4.0;
@@ -64,8 +68,9 @@ async fn main() {
                 }
 
                 draw_text(&format!("Score: {}", engine.score), 20.0, 40.0, 28.0, WHITE);
-                draw_text(&format!("Level: {}", engine.level), 20.0, 75.0, 28.0, YELLOW);
-                draw_text(&format!("Lives: {}", engine.lives), 20.0, 110.0, 28.0, RED);
+                draw_text(&format!("Best: {}", engine.high_score), 20.0, 75.0, 22.0, GOLD);
+                draw_text(&format!("Level: {}", engine.level), 20.0, 110.0, 28.0, YELLOW);
+                draw_text(&format!("Lives: {}", engine.lives), 20.0, 145.0, 28.0, RED);
                 draw_text(&engine.message, 20.0, screen_height() - 20.0, 22.0, LIGHTGRAY);
             }
         }
