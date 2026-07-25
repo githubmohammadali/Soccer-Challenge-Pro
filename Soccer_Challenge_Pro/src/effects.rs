@@ -1,13 +1,10 @@
 use macroquad::prelude::*;
 
 pub struct Particle {
-    pub x: f32,
-    pub y: f32,
-    pub vx: f32,
-    pub vy: f32,
-    pub life: f32,
-    pub max_life: f32,
-    pub color: Color,
+    x: f32, y: f32,
+    vx: f32, vy: f32,
+    life: f32, max_life: f32,
+    color: Color,
 }
 
 pub struct EffectManager {
@@ -18,11 +15,7 @@ pub struct EffectManager {
 
 impl EffectManager {
     pub fn new() -> Self {
-        Self {
-            particles: Vec::new(),
-            shake_duration: 0.0,
-            shake_intensity: 0.0,
-        }
+        Self { particles: Vec::new(), shake_duration: 0.0, shake_intensity: 0.0 }
     }
 
     pub fn shake(&mut self, intensity: f32, duration: f32) {
@@ -35,12 +28,10 @@ impl EffectManager {
             let angle = rand::gen_range(0.0, std::f32::consts::PI * 2.0);
             let speed = rand::gen_range(50.0, 300.0);
             self.particles.push(Particle {
-                x,
-                y,
+                x, y,
                 vx: angle.cos() * speed,
                 vy: angle.sin() * speed,
-                life: 1.0,
-                max_life: 1.0,
+                life: 1.0, max_life: 1.0,
                 color,
             });
         }
@@ -72,7 +63,7 @@ impl EffectManager {
         if self.shake_duration > 0.0 {
             (
                 rand::gen_range(-self.shake_intensity, self.shake_intensity),
-                rand::gen_range(-self.shake_intensity, self.shake_intensity),
+                rand::gen_range(-self.shake_intensity, self.shake_intensity)
             )
         } else {
             (0.0, 0.0)

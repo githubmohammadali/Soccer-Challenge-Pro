@@ -4,9 +4,9 @@ mod game;
 
 use macroquad::prelude::*;
 use game::GameEngine;
-use types::{GameState, RoundState};
+use types::{GameState, BallType, RoundState, PowerUpKind};
 
-#[macroquad::main("Super Penalty Shootout Pro")]
+#[macroquad::main("Soccer Challenge Pro")]
 async fn main() {
     let mut engine = GameEngine::new();
 
@@ -21,20 +21,54 @@ async fn main() {
 
         match engine.state {
             GameState::MainMenu => {
-                draw_text("SUPER PENALTY SHOOTOUT PRO", screen_width()/2.0 - 230.0, screen_height()/2.0 - 60.0, 35.0, YELLOW);
-                if engine.high_score > 0 {
-                    draw_text(&format!("BEST RECORD: {}", engine.high_score), screen_width()/2.0 - 90.0, screen_height()/2.0 - 10.0, 24.0, GOLD);
-                }
-                draw_text("Press ENTER to Start Match", screen_width()/2.0 - 150.0, screen_height()/2.0 + 40.0, 24.0, WHITE);
+                draw_text("Soccer Challenge Pro", screen_width()/2.0 - 170.0, screen_height()/2.0 - 50.0, 35.0, YELLOW);
+                draw_text(&format!("HIGH SCORE: {}", engine.high_score), screen_width()/2.0 - 80.0, screen_height()/2.0 - 10.0, 24.0, GOLD);
+                draw_text("Press ENTER to Start Match", screen_width()/2.0 - 150.0, screen_height()/2.0 + 30.0, 24.0, WHITE);
+                draw_text("Press T for Tutorial", screen_width()/2.0 - 100.0, screen_height()/2.0 + 70.0, 20.0, SKYBLUE);
+                draw_text("Press ESC to Exit", screen_width()/2.0 - 80.0, screen_height()/2.0 + 110.0, 18.0, RED);
+            }
+            GameState::Paused => {
+                clear_background(Color::new(0.0, 0.0, 0.0, 1.0));
+
+                draw_text(
+                    "GAME PAUSED",
+                    screen_width()/2.0 - 120.0,
+                    screen_height()/2.0 - 80.0,
+                    40.0,
+                    YELLOW
+                );
+
+                draw_text(
+                    "C / ESC - Continue",
+                    screen_width()/2.0 - 120.0,
+                    screen_height()/2.0 - 10.0,
+                    30.0,
+                    WHITE
+                );
+
+                draw_text(
+                    "R - Restart Match",
+                    screen_width()/2.0 - 110.0,
+                    screen_height()/2.0 + 40.0,
+                    30.0,
+                    ORANGE
+                );
+
+                draw_text(
+                    "Q - Exit Game",
+                    screen_width()/2.0 - 90.0,
+                    screen_height()/2.0 + 90.0,
+                    30.0,
+                    RED
+                );
             }
             GameState::GameOver => {
                 clear_background(RED);
-                draw_text("MATCH OVER", screen_width()/2.0 - 110.0, screen_height()/2.0 - 60.0, 42.0, WHITE);
-                draw_text(&format!("Final Score: {}", engine.score), screen_width()/2.0 - 80.0, screen_height()/2.0, 25.0, YELLOW);
-                draw_text(&format!("High Score: {}", engine.high_score), screen_width()/2.0 - 75.0, screen_height()/2.0 + 35.0, 22.0, GOLD);
-                draw_text("Press ENTER to Try Again", screen_width()/2.0 - 140.0, screen_height()/2.0 + 80.0, 20.0, WHITE);
+                draw_text("MATCH OVER", screen_width()/2.0 - 110.0, screen_height()/2.0 - 50.0, 42.0, WHITE);
+                draw_text(&format!("Final Score: {}", engine.score), screen_width()/2.0 - 80.0, screen_height()/2.0 + 10.0, 25.0, YELLOW);
+                draw_text("Press ENTER to Try Again", screen_width()/2.0 - 140.0, screen_height()/2.0 + 60.0, 20.0, WHITE);
             }
-            GameState::Playing => {
+            GameState::Playing | GameState::Tutorial => {
                 let goal_x = screen_width() / 4.0;
                 let goal_width = screen_width() / 2.0;
                 let goal_y = 80.0;
@@ -43,13 +77,33 @@ async fn main() {
                 draw_rectangle(goal_x + offset.x, goal_y + offset.y, 10.0, 110.0, WHITE);
                 draw_rectangle(goal_x + goal_width - 10.0 + offset.x, goal_y + offset.y, 10.0, 110.0, WHITE);
 
-                draw_rectangle(engine.keeper.x + offset.x, engine.keeper.y + offset.y, engine.keeper.width, engine.keeper.height, BLUE);
+                let keeper_color = if engine.keeper_freeze_timer > 0.0 { SKYBLUE } else { BLUE };
+                draw_rectangle(engine.keeper.x + offset.x, engine.keeper.y + offset.y, engine.keeper.width, engine.keeper.height, keeper_color);
 
                 if engine.level >= 2 {
                     draw_rectangle(engine.obstacle.x + offset.x, engine.obstacle.y + offset.y, engine.obstacle.width, engine.obstacle.height, RED);
                 }
 
-                draw_circle(engine.ball.x + offset.x, engine.ball.y + offset.y, engine.ball.radius, WHITE);
+                if let Some(ref p) = engine.power_up {
+                    let px = p.x + offset.x + p.width / 2.0;
+                    let py = p.y + offset.y + p.height / 2.0;
+
+                    if p.kind == PowerUpKind::ExtraLife {
+                        draw_circle(px - 5.0, py - 3.0, 7.0, MAGENTA);
+                        draw_circle(px + 5.0, py - 3.0, 7.0, MAGENTA);
+                        draw_triangle(
+                            vec2(px - 12.0, py - 1.0),
+                            vec2(px + 12.0, py - 1.0),
+                            vec2(px, py + 12.0),
+                            MAGENTA,
+                        );
+                    } else {
+                        draw_poly(px, py, 5, 12.0, 0.0, SKYBLUE);
+                    }
+                }
+
+                let ball_color = if engine.ball.ball_type == BallType::Golden { YELLOW } else { WHITE };
+                draw_circle(engine.ball.x + offset.x, engine.ball.y + offset.y, engine.ball.radius, ball_color);
 
                 engine.effects.draw();
 
@@ -67,16 +121,13 @@ async fn main() {
                     draw_rectangle(engine.ball.x - 30.0 + offset.x, engine.ball.y - 35.0 + offset.y, power_width, 6.0, ORANGE);
                 }
 
-                draw_text(&format!("Score: {}", engine.score), 20.0, 40.0, 28.0, WHITE);
-                draw_text(&format!("Best: {}", engine.high_score), 20.0, 75.0, 22.0, GOLD);
-
-                if engine.combo > 1 {
-                    draw_text(&format!("Combo: {}x", engine.combo), 20.0, 105.0, 24.0, ORANGE);
-                    draw_text(&format!("Level: {}", engine.level), 20.0, 135.0, 28.0, YELLOW);
-                    draw_text(&format!("Lives: {}", engine.lives), 20.0, 170.0, 28.0, RED);
-                } else {
-                    draw_text(&format!("Level: {}", engine.level), 20.0, 110.0, 28.0, YELLOW);
-                    draw_text(&format!("Lives: {}", engine.lives), 20.0, 145.0, 28.0, RED);
+                if engine.state == GameState::Playing {
+                    draw_text(&format!("Score: {}", engine.score), 20.0, 40.0, 28.0, WHITE);
+                    draw_text(&format!("Level: {}", engine.level), 20.0, 75.0, 28.0, YELLOW);
+                    draw_text(&format!("Lives: {}", engine.lives), 20.0, 110.0, 28.0, RED);
+                    if engine.level >= 2 && engine.combo > 1 {
+                        draw_text(&format!("COMBO x{}!", engine.combo.min(3)), screen_width() - 140.0, 40.0, 28.0, ORANGE);
+                    }
                 }
 
                 draw_text(&engine.message, 20.0, screen_height() - 20.0, 22.0, LIGHTGRAY);
