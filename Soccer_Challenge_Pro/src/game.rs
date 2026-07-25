@@ -1,7 +1,7 @@
 use macroquad::prelude::*;
 use crate::types::*;
+use crate::effects::EffectManager;
 
-// تابع کمکی بررسی برخورد دایره با مستطیل (قبل از ریفکتور با Trait در کامیت ۵)
 fn check_rect_ball_collision(rx: f32, ry: f32, rw: f32, rh: f32, ball: &Ball) -> bool {
     let test_x = ball.x.clamp(rx, rx + rw);
     let test_y = ball.y.clamp(ry, ry + rh);
@@ -17,6 +17,7 @@ pub struct GameEngine {
     pub keeper: Goalkeeper,
     pub obstacle: Obstacle,
     pub keeper_direction: f32,
+    pub effects: EffectManager,
     pub score: i32,
     pub level: i32,
     pub lives: i32,
@@ -33,6 +34,7 @@ impl GameEngine {
             keeper: Goalkeeper { x: 0.0, y: 90.0, base_y: 90.0, width: 80.0, height: 20.0, speed: 250.0 },
             obstacle: Obstacle { x: 0.0, y: 0.0, width: 80.0, height: 15.0, speed: 180.0, direction: 1.0 },
             keeper_direction: 1.0,
+            effects: EffectManager::new(),
             score: 0, level: 1, lives: 3,
             message: "Aim: Mouse | Power: Hold Click!".to_string(),
             reset_timer: 0.0,
@@ -59,6 +61,8 @@ impl GameEngine {
 
     pub fn update(&mut self) {
         let dt = get_frame_time();
+        self.effects.update(dt);
+
         match self.state {
             GameState::MainMenu => {
                 if is_key_pressed(KeyCode::Enter) {
@@ -79,13 +83,11 @@ impl GameEngine {
         let goal_width = screen_width() / 2.0;
         let goal_y = 80.0;
 
-        // محاسبه لول و ضریب سرعت
         self.level = 1 + (self.score / 3);
         let diff_mult = 1.0 + (self.level as f32 - 1.0) * 0.25;
         let current_keeper_speed = self.keeper.speed * diff_mult;
         let current_obstacle_speed = self.obstacle.speed * diff_mult;
 
-        // منطق حرکت دروازه‌بان
         if self.round_state == RoundState::Shot && self.ball.y > self.keeper.base_y && self.level >= 2 {
             let min_keeper_x = goal_x + 10.0;
             let max_keeper_x = goal_x + goal_width - 10.0 - self.keeper.width;
@@ -111,7 +113,6 @@ impl GameEngine {
         if self.keeper.x < min_limit { self.keeper.x = min_limit; self.keeper_direction = 1.0; }
         else if self.keeper.x > max_limit { self.keeper.x = max_limit; self.keeper_direction = -1.0; }
 
-        // منطق حرکت مانع
         if self.level == 2 {
             self.obstacle.x = goal_x + (goal_width / 2.0) - (self.obstacle.width / 2.0);
         } else if self.level >= 3 {
@@ -145,13 +146,11 @@ impl GameEngine {
                 self.ball.x += self.ball.speed_x * dt;
                 self.ball.y += self.ball.speed_y * dt;
 
-                // سیستم برخوردها (Collision Detection)
                 if self.level >= 2 && check_rect_ball_collision(self.obstacle.x, self.obstacle.y, self.obstacle.width, self.obstacle.height, &self.ball) {
                     self.trigger_bounce("HIT OBSTACLE!", false);
                 } else if check_rect_ball_collision(self.keeper.x, self.keeper.y, self.keeper.width, self.keeper.height, &self.ball) {
                     self.trigger_bounce("SAVED!", false);
                 } else if self.check_post_collisions() {
-                    // برخورد با تیرک انجام شد
                 } else if self.ball.y <= goal_y + 10.0 {
                     if self.ball.x > goal_x + 15.0 && self.ball.x < goal_x + goal_width - 15.0 {
                         self.trigger_bounce("GOAL!", true);
@@ -199,6 +198,9 @@ impl GameEngine {
                 self.ball.speed_x = (self.ball.speed_x - 2.0 * dot * nx) * 0.7;
                 self.ball.speed_y = (self.ball.speed_y - 2.0 * dot * ny) * 0.7;
 
+                self.effects.spawn_explosion(self.ball.x, self.ball.y, 25, WHITE);
+                self.effects.shake(8.0, 0.3);
+
                 self.message = "CLANG! Unlucky Post Hit!".to_string();
                 self.round_state = RoundState::Bouncing;
                 self.lives -= 1;
@@ -215,11 +217,15 @@ impl GameEngine {
         if is_goal {
             self.round_state = RoundState::GoalScored;
             self.score += 1;
+            self.effects.spawn_explosion(self.ball.x, self.ball.y, 100, WHITE);
+            self.effects.shake(3.0, 0.2);
             self.ball.speed_y = 100.0;
             self.ball.speed_x = 0.0;
         } else {
             self.round_state = RoundState::Bouncing;
             self.lives -= 1;
+            self.effects.shake(8.0, 0.3);
+            self.effects.spawn_explosion(self.ball.x, self.ball.y, 20, RED);
             self.ball.speed_y = -self.ball.speed_y * 0.4;
             self.ball.speed_x = (rand::gen_range(-1.0, 1.0)) * 200.0;
         }
