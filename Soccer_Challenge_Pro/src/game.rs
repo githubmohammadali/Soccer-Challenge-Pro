@@ -41,6 +41,7 @@ impl GameEngine {
 
         self.keeper.x = goal_x + (goal_width / 2.0) - (self.keeper.width / 2.0);
         self.keeper.y = self.keeper.base_y;
+        self.obstacle.y = screen_height() / 2.0;
 
         if self.lives <= 0 { self.state = GameState::GameOver; }
     }
@@ -63,6 +64,53 @@ impl GameEngine {
     }
 
     fn update_playing(&mut self, dt: f32) {
+        let goal_x = screen_width() / 4.0;
+        let goal_width = screen_width() / 2.0;
+
+        // محاسبه سطح سختی و سرعت‌ها
+        self.level = 1 + (self.score / 3);
+        let diff_mult = 1.0 + (self.level as f32 - 1.0) * 0.25;
+        let current_keeper_speed = self.keeper.speed * diff_mult;
+        let current_obstacle_speed = self.obstacle.speed * diff_mult;
+
+        // منطق هوش مصنوعی دروازه‌بان (تعقیب توپ و شیرجه)
+        if self.round_state == RoundState::Shot && self.ball.y > self.keeper.base_y && self.level >= 2 {
+            let min_keeper_x = goal_x + 10.0;
+            let max_keeper_x = goal_x + goal_width - 10.0 - self.keeper.width;
+            let target_x = (self.ball.x - (self.keeper.width / 2.0)).clamp(min_keeper_x, max_keeper_x);
+            let distance = target_x - self.keeper.x;
+
+            if distance.abs() > 2.0 {
+                let max_step = current_keeper_speed * dt;
+                let actual_step = max_step.min(distance.abs());
+                self.keeper.x += distance.signum() * actual_step;
+            }
+            if self.ball.y < self.keeper.base_y + 150.0 {
+                self.keeper.y -= 120.0 * dt;
+                if self.keeper.y < self.keeper.base_y - 45.0 { self.keeper.y = self.keeper.base_y - 45.0; }
+            }
+        } else if self.round_state == RoundState::Aiming || self.level == 1 {
+            self.keeper.x += current_keeper_speed * dt * self.keeper_direction;
+            self.keeper.y = self.keeper.base_y;
+        }
+
+        let min_limit = goal_x + 10.0;
+        let max_limit = goal_x + goal_width - 10.0 - self.keeper.width;
+        if self.keeper.x < min_limit { self.keeper.x = min_limit; self.keeper_direction = 1.0; }
+        else if self.keeper.x > max_limit { self.keeper.x = max_limit; self.keeper_direction = -1.0; }
+
+        // حرکت دینامیک مانع بر اساس Level
+        if self.level == 2 {
+            self.obstacle.x = goal_x + (goal_width / 2.0) - (self.obstacle.width / 2.0);
+        } else if self.level >= 3 {
+            self.obstacle.x += current_obstacle_speed * dt * self.obstacle.direction;
+            if self.obstacle.x < goal_x { self.obstacle.x = goal_x; self.obstacle.direction = 1.0; }
+            else if self.obstacle.x + self.obstacle.width > goal_x + goal_width {
+                self.obstacle.x = goal_x + goal_width - self.obstacle.width;
+                self.obstacle.direction = -1.0;
+            }
+        }
+
         match self.round_state {
             RoundState::Aiming => {
                 let (mouse_x, mouse_y) = mouse_position();

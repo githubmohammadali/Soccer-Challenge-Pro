@@ -33,7 +33,15 @@ async fn main() {
                 draw_rectangle(goal_x, goal_y, 10.0, 110.0, WHITE);
                 draw_rectangle(goal_x + goal_width - 10.0, goal_y, 10.0, 110.0, WHITE);
 
+                // رسم دروازه‌بان
                 draw_rectangle(engine.keeper.x, engine.keeper.y, engine.keeper.width, engine.keeper.height, BLUE);
+
+                // رسم مانع (در صورت لول ۲ به بالا)
+                if engine.level >= 2 {
+                    draw_rectangle(engine.obstacle.x, engine.obstacle.y, engine.obstacle.width, engine.obstacle.height, RED);
+                }
+
+                // رسم توپ
                 draw_circle(engine.ball.x, engine.ball.y, engine.ball.radius, WHITE);
 
                 if engine.round_state == RoundState::Aiming {
